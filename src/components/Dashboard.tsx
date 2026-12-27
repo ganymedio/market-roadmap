@@ -22,6 +22,7 @@ const HOMEWORK = [
 ];
 
 const CHECKS: { key: keyof StockScan["checklist"]; label: string }[] = [
+  { key: "leadingSector", label: "Leading sector" },
   { key: "dailyHigherLows", label: "Daily higher lows" },
   { key: "weeklyHigherLows", label: "Weekly higher lows" },
   { key: "ema8", label: "Above 8 EMA" },
@@ -223,12 +224,12 @@ export function Dashboard() {
             </div>
             <div className="border border-t-0 border-line bg-white p-4">
               <p className="text-sm text-muted">
-                A stock is on this list only when all five checks pass: daily higher lows, weekly
-                higher lows, close above the 8 EMA, 8 EMA above the 21 EMA, and a held retest of
-                resistance.
+                A stock is on this list only when its sector ETF beat both SPY and QQQ this week, and
+                the five price checks pass: daily higher lows, weekly higher lows, close above the 8
+                EMA, 8 EMA above the 21 EMA, and a held retest of resistance.
               </p>
               {watchlist.length === 0 ? (
-                <p className="mt-3 text-sm text-muted">No stock passed all five checks.</p>
+                <p className="mt-3 text-sm text-muted">No stock passed the sector check and all five price checks.</p>
               ) : (
                 <div className="mt-4 flex flex-col gap-3">
                   {watchlist.map((stock) => (
@@ -245,7 +246,8 @@ export function Dashboard() {
             </div>
             <div className="border border-t-0 border-line bg-white p-4">
               <p className="text-sm text-muted">
-                These names have most of the setup. The missing check is listed on each row.
+                These names are in a leading sector and have most of the setup. The missing check is
+                listed on each row.
               </p>
               {near.length === 0 ? (
                 <p className="mt-3 text-sm text-muted">Nothing is close to the full setup.</p>
@@ -370,11 +372,12 @@ export function Dashboard() {
               </select>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[860px] text-left text-sm">
+              <table className="w-full min-w-[920px] text-left text-sm">
                 <thead className="bg-white text-xs tracking-wide text-muted uppercase">
                   <tr>
                     <th className="px-4 py-2 font-medium">Stock</th>
                     <th className="px-3 py-2 font-medium">Week</th>
+                    <th className="px-3 py-2 font-medium">Sector</th>
                     <th className="px-3 py-2 font-medium">Daily lows</th>
                     <th className="px-3 py-2 font-medium">Weekly lows</th>
                     <th className="px-3 py-2 font-medium">8 EMA</th>
@@ -397,6 +400,7 @@ export function Dashboard() {
                         </div>
                       </td>
                       <td className={`num px-3 py-2 ${tone(stock.weekPct)}`}>{pct(stock.weekPct)}</td>
+                      <td className="px-3 py-2">{stock.checklist.leadingSector ? "Pass" : "—"}</td>
                       <td className="px-3 py-2">{stock.checklist.dailyHigherLows ? "Pass" : "—"}</td>
                       <td className="px-3 py-2">{stock.checklist.weeklyHigherLows ? "Pass" : "—"}</td>
                       <td className="px-3 py-2">{stock.checklist.ema8 ? "Pass" : "—"}</td>
@@ -451,11 +455,10 @@ function WatchCard({
       </div>
       <p className="mt-1 text-xs text-muted">
         {stock.etfs.join(" / ")} · {stock.themes.join(", ")}
-        {stock.leadingSector ? " · leading sector" : ""}
       </p>
       <p className="mt-2 text-sm font-semibold text-navy">
         {stock.confirmed
-          ? "On the watchlist because all five checks passed."
+          ? "On the watchlist because the sector is leading and all five price checks passed."
           : `Not on the watchlist. Missing: ${missing.join(", ")}.`}
       </p>
       <div className="mt-2">
@@ -505,7 +508,7 @@ function Detail({
           <div className="mt-4 border border-line bg-paper p-3">
             <p className="text-sm font-semibold text-navy">
               {stock.confirmed
-                ? "On the watchlist because all five checks passed."
+                ? "On the watchlist because the sector is leading and all five price checks passed."
                 : `Not on the watchlist. Missing: ${missingChecks(stock).join(", ") || "none"}.`}
             </p>
             <div className="mt-2">

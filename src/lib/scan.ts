@@ -254,6 +254,7 @@ export async function runScan(): Promise<ScanResult & { errors: { ticker: string
       const quote = scanQuote(byTicker.get(ticker)!, "stock");
       const leadingSector = quote.etfs.some((etf) => leadingEtfs.has(etf));
       const checklist = {
+        leadingSector,
         dailyHigherLows: quote.dailyHigherLows,
         weeklyHigherLows: quote.weeklyHigherLows,
         ema8: quote.aboveEma8,
@@ -261,11 +262,19 @@ export async function runScan(): Promise<ScanResult & { errors: { ticker: string
         retest: quote.status === "retest_held",
       };
       const confirmed = Object.values(checklist).every(Boolean);
-      const passed = Object.values(checklist).filter(Boolean).length;
+      const priceChecks = [
+        checklist.dailyHigherLows,
+        checklist.weeklyHigherLows,
+        checklist.ema8,
+        checklist.cross,
+        checklist.retest,
+      ];
+      const passed = priceChecks.filter(Boolean).length;
       const closeToResistance =
         quote.resistance != null && quote.close >= quote.resistance * 0.97;
       const near =
         !confirmed &&
+        leadingSector &&
         quote.aboveEma8 &&
         quote.ema8AboveEma21 &&
         quote.dailyHigherLows &&

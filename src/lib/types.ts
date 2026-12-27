@@ -85,6 +85,7 @@ export type EtfScan = QuoteScan & {
 export type StockScan = QuoteScan & {
   leadingSector: boolean;
   checklist: {
+    leadingSector: boolean;
     dailyHigherLows: boolean;
     weeklyHigherLows: boolean;
     ema8: boolean;

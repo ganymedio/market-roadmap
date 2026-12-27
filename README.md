@@ -13,7 +13,7 @@ This is a watchlist, not a buy list. The app marks the setup and the level that 
 5. The 8-day average above the 21-day average.
 6. Key resistance, a close above it, and a later retest that holds.
 
-A name reaches the confirmed watchlist only when the higher lows, the averages, and the held retest are all in place.
+A name reaches the confirmed watchlist only when its sector ETF beat both SPY and QQQ that week, and the higher lows, the averages, and the held retest are all in place.
 
 ## Run it
 
