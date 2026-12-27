@@ -26,14 +26,12 @@ import {
 import { fetchMany, type YahooSeries } from "./yahoo";
 
 const RULES = [
-  "Week is the latest close versus the last close before this trading week. Month is the latest close versus the close on or before 30 calendar days earlier.",
-  "A sector ETF leads when its week beats both SPY and QQQ.",
-  "Daily higher lows look back 60 sessions. A swing low is a session low below the two sessions on each side. The latest swing low must be above the swing low before it, still holding, and no older than 15 sessions.",
-  "Weekly higher lows look back 16 weeks to find the swing low. A weekly swing low is a week low below the week on each side. The last three weekly lows must rise, stay above that swing low, and the latest weekly low must still hold.",
-  "The 8-day average is reclaimed when the close is back above it after a close at or below it in the prior five sessions.",
-  "A bullish cross is the 8-day average moving above the 21-day average. A cross in the last 10 sessions is marked recent.",
-  "Key resistance is the highest high from 20 sessions ago through 3 sessions ago. A break needs a close above that high. A retest needs a later session whose low comes back within 1.2% of the high and whose close stays above it.",
-  "The confirmed watchlist requires daily and weekly higher lows, a close above the 8-day average, the 8-day average above the 21-day average, and a held retest. This is a watchlist, not a buy list.",
+  "Compare each ETF against SPY and QQQ.",
+  "Identify the sectors showing relative strength.",
+  "Find stocks forming daily and weekly higher lows.",
+  "Watch for a reclaim of the daily 8 EMA.",
+  "Look for a daily 8/21 EMA bullish cross.",
+  "Mark key resistance; wait for a break and retest.",
 ];
 
 function crossInfo(ema8: number[], ema21: number[], bars: Bar[]) {

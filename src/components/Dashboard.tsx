@@ -12,6 +12,23 @@ type ScanPayload = ScanResult & {
 
 type Filter = "all" | "watch" | "near" | "leaders" | "failed";
 
+const HOMEWORK = [
+  "Compare each ETF against SPY and QQQ.",
+  "Identify the sectors showing relative strength.",
+  "Find stocks forming daily and weekly higher lows.",
+  "Watch for a reclaim of the daily 8 EMA.",
+  "Look for a daily 8/21 EMA bullish cross.",
+  "Mark key resistance; wait for a break and retest.",
+];
+
+const CHECKS: { key: keyof StockScan["checklist"]; label: string }[] = [
+  { key: "dailyHigherLows", label: "Daily higher lows" },
+  { key: "weeklyHigherLows", label: "Weekly higher lows" },
+  { key: "ema8", label: "Above 8 EMA" },
+  { key: "cross", label: "8 above 21" },
+  { key: "retest", label: "Retest held" },
+];
+
 function tone(value: number | null | undefined) {
   if (value == null) return "text-muted";
   if (value > 0) return "text-up";
@@ -19,16 +36,27 @@ function tone(value: number | null | undefined) {
   return "text-ink";
 }
 
-function Check({ ok, label }: { ok: boolean; label: string }) {
+function missingChecks(stock: StockScan) {
+  return CHECKS.filter((check) => !stock.checklist[check.key]).map((check) => check.label);
+}
+
+function CheckPills({ stock }: { stock: StockScan }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${
-        ok ? "bg-navy-soft text-navy" : "bg-[#f4f5f8] text-muted"
-      }`}
-    >
-      <span aria-hidden>{ok ? "●" : "○"}</span>
-      {label}
-    </span>
+    <div className="flex flex-wrap gap-1.5">
+      {CHECKS.map((check) => {
+        const ok = stock.checklist[check.key];
+        return (
+          <span
+            key={check.key}
+            className={`px-2 py-0.5 text-xs font-semibold ${
+              ok ? "bg-navy-soft text-navy" : "bg-[#f4f5f8] text-muted"
+            }`}
+          >
+            {check.label}
+          </span>
+        );
+      })}
+    </div>
   );
 }
 
@@ -105,33 +133,23 @@ export function Dashboard() {
     });
   }, [scan, filter, themeId, query]);
 
+  const watchlist = scan?.stocks.filter((stock) => stock.confirmed) ?? [];
+  const near = scan?.stocks.filter((stock) => stock.near) ?? [];
+
   return (
-    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5 px-4 py-6 md:px-8">
-      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-5 px-4 py-6 md:px-6">
+      <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="display text-2xl font-extrabold tracking-tight text-navy md:text-3xl">2027–2030</p>
-          <h1 className="display text-4xl leading-none font-extrabold tracking-tight text-ink uppercase md:text-6xl">
+          <p className="display text-xl font-extrabold tracking-tight text-navy">2027–2030</p>
+          <h1 className="display text-3xl leading-none font-extrabold tracking-tight text-ink uppercase md:text-4xl">
             Market Roadmap
           </h1>
-          <p className="mt-2 text-sm text-muted md:text-base">
-            20 investment themes • 96 stocks • ETF benchmarks
-          </p>
+          <p className="mt-2 text-sm text-muted">20 investment themes • 96 stocks • ETF benchmarks</p>
         </div>
         <div className="flex flex-col items-start gap-2 md:items-end">
-          <p className="display text-xs font-bold tracking-[0.14em] text-muted uppercase">
-            Weekend homework
+          <p className="text-sm text-muted">
+            {scan ? `Session ${scan.asOf}` : "Loading the last session"}
           </p>
-          <div className="text-sm text-muted">
-            {scan ? (
-              <>
-                Session {scan.asOf}
-                <span className="mx-2">·</span>
-                Week {scan.weekLabel}
-              </>
-            ) : (
-              "Loading the last session"
-            )}
-          </div>
           <button
             type="button"
             onClick={() => void load(true)}
@@ -146,132 +164,162 @@ export function Dashboard() {
       {loading && !scan ? (
         <section className="border border-line bg-paper px-5 py-10 text-center">
           <p className="display text-2xl font-bold">Pulling daily bars for the roadmap</p>
-          <p className="mt-2 text-sm text-muted">
-            Benchmarks, sector ETFs, and every stock on the list. This takes a few seconds.
-          </p>
+          <p className="mt-2 text-sm text-muted">This takes a few seconds.</p>
         </section>
       ) : null}
 
       {error ? (
-        <section className="border border-[#e2c2bc] bg-[#fbf1ef] px-5 py-4 text-sm text-down">
-          {error}
-        </section>
+        <section className="border border-[#e2c2bc] bg-[#fbf1ef] px-5 py-4 text-sm text-down">{error}</section>
       ) : null}
 
       {scan ? (
         <>
           {scan.thinSession ? (
             <p className="border border-[#d5def0] bg-navy-soft px-4 py-3 text-sm text-navy">
-              The last SPY session traded {compactVolume(scan.benchmarks[0]?.volume)} shares, under
-              60% of its 20-day average. Treat the week as thin.
+              Last SPY session traded {compactVolume(scan.benchmarks[0]?.volume)} shares, under 60% of
+              its 20-day average. Treat the week as thin.
             </p>
           ) : null}
 
-          <section className="grid gap-3 md:grid-cols-4">
-            {scan.benchmarks.map((item) => (
-              <article key={item.ticker} className="bg-paper p-4">
-                <div className="flex items-baseline justify-between">
-                  <h2 className="display text-lg font-extrabold">{item.ticker}</h2>
-                  <span className="num text-lg">{px(item.close)}</span>
-                </div>
-                <p className="mt-1 truncate text-xs text-muted">{item.name}</p>
-                <div className="mt-3 flex justify-between text-sm">
-                  <span>
-                    Week <span className={`num ${tone(item.weekPct)}`}>{pct(item.weekPct)}</span>
-                  </span>
-                  <span>
-                    Month <span className={`num ${tone(item.monthPct)}`}>{pct(item.monthPct)}</span>
-                  </span>
-                </div>
-              </article>
-            ))}
-          </section>
-
           <section className="bg-navy-soft p-5">
-            <div className="flex flex-col gap-1 md:flex-row md:items-end md:justify-between">
-              <div>
-                <h2 className="display text-xl font-extrabold tracking-wide text-navy uppercase">Weekend homework</h2>
-                <p className="text-sm text-muted">
-                  Leading sectors this week: {scan.leaders.length ? scan.leaders.join(", ") : "none beat both SPY and QQQ"}.
-                </p>
-              </div>
-              <p className="text-sm font-semibold text-navy">
-                {scan.watchlist.length} confirmed · {scan.near.length} near · {scan.failed.length} failed breaks
-              </p>
-            </div>
-            <ol className="mt-4 grid gap-3 md:grid-cols-2">
-              {scan.rules.map((rule, index) => (
-                <li key={rule} className="flex gap-3 text-sm leading-5">
-                  <span className="display mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-navy text-xs font-bold text-white">
+            <h2 className="display text-lg font-extrabold tracking-wide text-navy uppercase">
+              Weekend homework
+            </h2>
+            <ol className="mt-3 grid gap-2 md:grid-flow-col md:grid-cols-2 md:grid-rows-3">
+              {HOMEWORK.map((rule, index) => (
+                <li key={rule} className="flex items-center gap-3 text-sm">
+                  <span className="display flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-navy text-xs font-bold text-white">
                     {index + 1}
                   </span>
                   <span>{rule}</span>
                 </li>
               ))}
             </ol>
-            <p className="mt-4 text-sm font-semibold text-navy">Watchlist, not a buy list. Confirm the setup. Define the risk.</p>
+            <p className="mt-4 text-sm font-semibold text-navy">
+              Watchlist, not a buy list. Confirm the setup. Define the risk.
+            </p>
           </section>
 
-          <section className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
-            <div className="overflow-hidden bg-paper">
-              <div className="flex items-center justify-between bg-navy px-4 py-2 text-white">
-                <h2 className="display text-sm font-bold tracking-wide uppercase">Sector ETFs vs SPY and QQQ</h2>
-                <p className="text-xs text-white/80">Sorted by the week</p>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[860px] text-left text-sm">
-                  <thead className="bg-white text-xs tracking-wide text-muted uppercase">
-                    <tr>
-                      <th className="px-4 py-2 font-medium">ETF</th>
-                      <th className="px-3 py-2 font-medium">Theme</th>
-                      <th className="px-3 py-2 font-medium">Week</th>
-                      <th className="px-3 py-2 font-medium">vs SPY</th>
-                      <th className="px-3 py-2 font-medium">vs QQQ</th>
-                      <th className="px-3 py-2 font-medium">Month</th>
-                      <th className="px-3 py-2 font-medium">Week rank</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {scan.etfs.map((etf) => (
-                      <tr
-                        key={etf.ticker}
-                        className="cursor-pointer border-t border-line hover:bg-paper"
-                        onClick={() => setSelected(etf.ticker)}
-                      >
-                        <td className="display px-4 py-2 text-sm font-bold text-navy">{etf.ticker}</td>
-                        <td className="px-3 py-2 text-muted">{etf.themes.join(", ")}</td>
-                        <td className={`num px-3 py-2 ${tone(etf.weekPct)}`}>{pct(etf.weekPct)}</td>
-                        <td className={`num px-3 py-2 ${tone(etf.vsSpyWeek)}`}>{pct(etf.vsSpyWeek)}</td>
-                        <td className={`num px-3 py-2 ${tone(etf.vsQqqWeek)}`}>{pct(etf.vsQqqWeek)}</td>
-                        <td className={`num px-3 py-2 ${tone(etf.monthPct)}`}>{pct(etf.monthPct)}</td>
-                        <td className="px-3 py-2 whitespace-nowrap">{rsLabel(etf.weekRs)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+          <section className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            {scan.benchmarks.map((item) => (
+              <article key={item.ticker} className="bg-paper px-3 py-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="display text-sm font-extrabold">{item.ticker}</h2>
+                  <span className="num text-sm">{px(item.close)}</span>
+                </div>
+                <p className="mt-1 text-xs text-muted">
+                  Week <span className={`num ${tone(item.weekPct)}`}>{pct(item.weekPct)}</span>
+                </p>
+                <p className="text-xs text-muted">
+                  Month <span className={`num ${tone(item.monthPct)}`}>{pct(item.monthPct)}</span>
+                </p>
+              </article>
+            ))}
+          </section>
 
-            <div className="flex flex-col gap-3">
-              <WatchColumn
-                title="Confirmed watchlist"
-                empty="No stock has a held retest and every structure check."
-                stocks={scan.stocks.filter((stock) => stock.confirmed)}
-                onSelect={setSelected}
-              />
-              <WatchColumn
-                title="Near, still missing a check"
-                empty="Nothing is close to the full setup."
-                stocks={scan.stocks.filter((stock) => stock.near).slice(0, 8)}
-                onSelect={setSelected}
-              />
+          <section>
+            <div className="bg-navy px-4 py-2 text-white">
+              <h2 className="display text-sm font-bold tracking-wide uppercase">Watchlist</h2>
+            </div>
+            <div className="border border-t-0 border-line bg-white p-4">
+              <p className="text-sm text-muted">
+                A stock is on this list only when all five checks pass: daily higher lows, weekly
+                higher lows, close above the 8 EMA, 8 EMA above the 21 EMA, and a held retest of
+                resistance.
+              </p>
+              {watchlist.length === 0 ? (
+                <p className="mt-3 text-sm text-muted">No stock passed all five checks.</p>
+              ) : (
+                <div className="mt-4 flex flex-col gap-3">
+                  {watchlist.map((stock) => (
+                    <WatchCard key={stock.ticker} stock={stock} onSelect={setSelected} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section>
+            <div className="bg-navy px-4 py-2 text-white">
+              <h2 className="display text-sm font-bold tracking-wide uppercase">Near, missing a check</h2>
+            </div>
+            <div className="border border-t-0 border-line bg-white p-4">
+              <p className="text-sm text-muted">
+                These names have most of the setup. The missing check is listed on each row.
+              </p>
+              {near.length === 0 ? (
+                <p className="mt-3 text-sm text-muted">Nothing is close to the full setup.</p>
+              ) : (
+                <div className="mt-3 divide-y divide-line border border-line">
+                  {near.map((stock) => (
+                    <button
+                      key={stock.ticker}
+                      type="button"
+                      onClick={() => setSelected(stock.ticker)}
+                      className="flex w-full items-baseline justify-between gap-3 bg-paper px-3 py-2 text-left"
+                    >
+                      <span>
+                        <span className="display font-extrabold">{stock.ticker}</span>
+                        <span className="ml-2 text-sm text-navy">
+                          Missing: {missingChecks(stock).join(", ")}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-muted">
+                          {stock.etfs.join(" / ")} · {stock.themes.join(", ")}
+                        </span>
+                      </span>
+                      <span className={`num text-sm ${tone(stock.weekPct)}`}>{pct(stock.weekPct)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section className="overflow-hidden bg-paper">
+            <div className="flex items-center justify-between bg-navy px-4 py-2 text-white">
+              <h2 className="display text-sm font-bold tracking-wide uppercase">
+                Sector ETFs vs SPY and QQQ
+              </h2>
+              <p className="text-xs text-white/80">
+                Leading: {scan.leaders.length ? scan.leaders.join(", ") : "none"}
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-sm">
+                <thead className="bg-white text-xs tracking-wide text-muted uppercase">
+                  <tr>
+                    <th className="px-4 py-2 font-medium">ETF</th>
+                    <th className="px-3 py-2 font-medium">Theme</th>
+                    <th className="px-3 py-2 font-medium">Week</th>
+                    <th className="px-3 py-2 font-medium">vs SPY</th>
+                    <th className="px-3 py-2 font-medium">vs QQQ</th>
+                    <th className="px-3 py-2 font-medium">Week rank</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {scan.etfs.map((etf) => (
+                    <tr
+                      key={etf.ticker}
+                      className="cursor-pointer border-t border-line hover:bg-white"
+                      onClick={() => setSelected(etf.ticker)}
+                    >
+                      <td className="display px-4 py-2 text-sm font-bold text-navy">{etf.ticker}</td>
+                      <td className="px-3 py-2 text-muted">{etf.themes.join(", ")}</td>
+                      <td className={`num px-3 py-2 ${tone(etf.weekPct)}`}>{pct(etf.weekPct)}</td>
+                      <td className={`num px-3 py-2 ${tone(etf.vsSpyWeek)}`}>{pct(etf.vsSpyWeek)}</td>
+                      <td className={`num px-3 py-2 ${tone(etf.vsQqqWeek)}`}>{pct(etf.vsQqqWeek)}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{rsLabel(etf.weekRs)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </section>
 
           <section className="bg-paper">
             <div className="flex flex-col gap-3 bg-navy px-4 py-3 text-white md:flex-row md:items-center md:justify-between">
               <div>
-                <h2 className="display text-sm font-bold tracking-wide uppercase">Stocks</h2>
+                <h2 className="display text-sm font-bold tracking-wide uppercase">All stocks</h2>
                 <p className="text-xs text-white/80">{stocks.length} names in this view</p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -322,49 +370,41 @@ export function Dashboard() {
               </select>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] text-left text-sm">
+              <table className="w-full min-w-[860px] text-left text-sm">
                 <thead className="bg-white text-xs tracking-wide text-muted uppercase">
                   <tr>
                     <th className="px-4 py-2 font-medium">Stock</th>
-                    <th className="px-3 py-2 font-medium">Sector</th>
                     <th className="px-3 py-2 font-medium">Week</th>
-                    <th className="px-3 py-2 font-medium">Close</th>
-                    <th className="px-3 py-2 font-medium">Lows</th>
+                    <th className="px-3 py-2 font-medium">Daily lows</th>
+                    <th className="px-3 py-2 font-medium">Weekly lows</th>
+                    <th className="px-3 py-2 font-medium">8 EMA</th>
                     <th className="px-3 py-2 font-medium">8 / 21</th>
-                    <th className="px-3 py-2 font-medium">Resistance</th>
-                    <th className="px-3 py-2 font-medium">Setup</th>
+                    <th className="px-3 py-2 font-medium">Retest</th>
+                    <th className="px-3 py-2 font-medium">List</th>
                   </tr>
                 </thead>
                 <tbody>
                   {stocks.map((stock) => (
                     <tr
                       key={stock.ticker}
-                      className="cursor-pointer border-t border-line hover:bg-paper"
+                      className="cursor-pointer border-t border-line hover:bg-white"
                       onClick={() => setSelected(stock.ticker)}
                     >
                       <td className="px-4 py-2">
                         <div className="display font-extrabold">{stock.ticker}</div>
-                        <div className="max-w-[180px] truncate text-xs text-muted">{stock.name}</div>
-                      </td>
-                      <td className="px-3 py-2 text-muted">
-                        {stock.etfs.join(" / ")}
-                        {stock.leadingSector ? (
-                          <span className="ml-2 bg-navy-soft px-1.5 py-0.5 text-[11px] font-bold text-navy">
-                            lead
-                          </span>
-                        ) : null}
+                        <div className="max-w-[180px] truncate text-xs text-muted">
+                          {stock.etfs.join(" / ")}
+                        </div>
                       </td>
                       <td className={`num px-3 py-2 ${tone(stock.weekPct)}`}>{pct(stock.weekPct)}</td>
-                      <td className="num px-3 py-2">{px(stock.close)}</td>
+                      <td className="px-3 py-2">{stock.checklist.dailyHigherLows ? "Pass" : "—"}</td>
+                      <td className="px-3 py-2">{stock.checklist.weeklyHigherLows ? "Pass" : "—"}</td>
+                      <td className="px-3 py-2">{stock.checklist.ema8 ? "Pass" : "—"}</td>
+                      <td className="px-3 py-2">{stock.checklist.cross ? "Pass" : "—"}</td>
+                      <td className="px-3 py-2">{stock.checklist.retest ? "Pass" : "—"}</td>
                       <td className="px-3 py-2">
-                        {stock.dailyHigherLows ? "D" : "·"} {stock.weeklyHigherLows ? "W" : "·"}
+                        {stock.confirmed ? "Watchlist" : stock.near ? "Near" : statusLabel(stock.status)}
                       </td>
-                      <td className="px-3 py-2">
-                        {stock.aboveEma8 ? "above 8" : "below 8"}
-                        {stock.ema8AboveEma21 ? " · 8>21" : " · 8<21"}
-                      </td>
-                      <td className="num px-3 py-2">{px(stock.resistance)}</td>
-                      <td className="px-3 py-2">{statusLabel(stock.status)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -391,47 +431,42 @@ export function Dashboard() {
   );
 }
 
-function WatchColumn({
-  title,
-  empty,
-  stocks,
+function WatchCard({
+  stock,
   onSelect,
 }: {
-  title: string;
-  empty: string;
-  stocks: StockScan[];
+  stock: StockScan;
   onSelect: (ticker: string) => void;
 }) {
+  const missing = missingChecks(stock);
   return (
-    <section className="bg-paper p-4">
-      <h2 className="display bg-navy px-3 py-2 text-sm font-bold tracking-wide text-white uppercase">{title}</h2>
-      {stocks.length === 0 ? <p className="mt-3 text-sm text-muted">{empty}</p> : null}
-      <div className="mt-3 flex flex-col gap-3">
-        {stocks.map((stock) => (
-          <button
-            key={stock.ticker}
-            type="button"
-            onClick={() => onSelect(stock.ticker)}
-            className="border border-line bg-white px-3 py-3 text-left"
-          >
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="display text-base font-extrabold">{stock.ticker}</span>
-              <span className={`num text-sm ${tone(stock.weekPct)}`}>{pct(stock.weekPct)}</span>
-            </div>
-            <p className="mt-1 text-xs text-muted">
-              {stock.etfs.join(" / ")} · {stock.themes.join(", ")}
-            </p>
-            <p className="mt-2 text-sm">
-              Resistance {px(stock.resistance)}
-              {stock.sessionHigh20 != null ? ` · 20-day high ${px(stock.sessionHigh20)}` : ""}
-              {stock.retestDate ? ` · retest ${stock.retestDate}` : ""}
-              {` · close ${px(stock.close)}`}
-            </p>
-            <p className="mt-1 text-xs text-muted">{stock.risk}</p>
-          </button>
-        ))}
+    <button
+      type="button"
+      onClick={() => onSelect(stock.ticker)}
+      className="border border-line bg-paper px-4 py-3 text-left"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="display text-lg font-extrabold">{stock.ticker}</span>
+        <span className={`num text-sm ${tone(stock.weekPct)}`}>{pct(stock.weekPct)}</span>
       </div>
-    </section>
+      <p className="mt-1 text-xs text-muted">
+        {stock.etfs.join(" / ")} · {stock.themes.join(", ")}
+        {stock.leadingSector ? " · leading sector" : ""}
+      </p>
+      <p className="mt-2 text-sm font-semibold text-navy">
+        {stock.confirmed
+          ? "On the watchlist because all five checks passed."
+          : `Not on the watchlist. Missing: ${missing.join(", ")}.`}
+      </p>
+      <div className="mt-2">
+        <CheckPills stock={stock} />
+      </div>
+      <p className="mt-2 text-sm">
+        Close {px(stock.close)}
+        {stock.resistance != null ? ` · resistance ${px(stock.resistance)}` : ""}
+      </p>
+      <p className="mt-1 text-xs text-muted">{stock.risk}</p>
+    </button>
   );
 }
 
@@ -466,6 +501,19 @@ function Detail({
           </button>
         </div>
 
+        {stock ? (
+          <div className="mt-4 border border-line bg-paper p-3">
+            <p className="text-sm font-semibold text-navy">
+              {stock.confirmed
+                ? "On the watchlist because all five checks passed."
+                : `Not on the watchlist. Missing: ${missingChecks(stock).join(", ") || "none"}.`}
+            </p>
+            <div className="mt-2">
+              <CheckPills stock={stock} />
+            </div>
+          </div>
+        ) : null}
+
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <div className="bg-paper p-3">
             Week <span className={`num ${tone(item.weekPct)}`}>{pct(item.weekPct)}</span>
@@ -474,24 +522,12 @@ function Detail({
             Month <span className={`num ${tone(item.monthPct)}`}>{pct(item.monthPct)}</span>
           </div>
           <div className="bg-paper p-3">
-            8-day <span className="num">{px(item.ema8)}</span>
+            8 EMA <span className="num">{px(item.ema8)}</span>
           </div>
           <div className="bg-paper p-3">
-            21-day <span className="num">{px(item.ema21)}</span>
+            21 EMA <span className="num">{px(item.ema21)}</span>
           </div>
         </div>
-
-        {stock ? (
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Check ok={stock.dailyHigherLows} label="Daily higher lows" />
-            <Check ok={stock.weeklyHigherLows} label="Weekly higher lows" />
-            <Check ok={stock.aboveEma8} label="Above 8-day" />
-            <Check ok={stock.reclaimedEma8} label="Reclaimed 8-day" />
-            <Check ok={stock.ema8AboveEma21} label="8 above 21" />
-            <Check ok={stock.status === "retest_held"} label="Break and retest" />
-            <Check ok={stock.leadingSector} label="Leading sector" />
-          </div>
-        ) : null}
 
         <div className="mt-4 border border-line bg-paper p-3 text-sm">
           <p>
@@ -503,21 +539,12 @@ function Detail({
             {item.breakDate ? ` · broke ${item.breakDate}` : ""}
             {item.retestDate ? ` · retested ${item.retestDate}` : ""}
           </p>
-          {item.sessionHigh20 != null ? (
-            <p className="mt-1 text-muted">20-session high {px(item.sessionHigh20)}</p>
-          ) : null}
           <p className="mt-1 text-muted">
-            Daily lows, 60 sessions: {item.dailyLows.map((low) => `${low.date.slice(5)} ${px(low.low)}`).join(" → ")}
+            Daily lows: {item.dailyLows.map((low) => `${low.date.slice(5)} ${px(low.low)}`).join(" → ")}
           </p>
           <p className="text-muted">
-            Weekly lows, 16 weeks: {item.weeklyLows.map((week) => `${week.date.slice(5)} ${px(week.low)}`).join(" → ")}
+            Weekly lows: {item.weeklyLows.map((week) => `${week.date.slice(5)} ${px(week.low)}`).join(" → ")}
           </p>
-          {item.crossDate ? (
-            <p className="text-muted">
-              Last 8/21 cross {item.crossDate}
-              {item.crossAge != null ? ` · ${item.crossAge} sessions ago` : ""}
-            </p>
-          ) : null}
           {stock ? <p className="mt-2">{stock.risk}</p> : null}
         </div>
 
