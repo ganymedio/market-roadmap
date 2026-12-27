@@ -2,6 +2,8 @@
 
 A weekend scan for the 2027–2030 market roadmap: 20 themes, 96 stocks, and the sector ETFs.
 
+Based on https://x.com/RealJGBanks/status/2137009421264003352
+
 This is a watchlist, not a buy list. The app marks the setup and the level that would invalidate it.
 
 ## What it checks
