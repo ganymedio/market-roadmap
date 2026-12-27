@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f6f7fb;
+  --card: #ffffff;
+  --ink: #1c2534;
+  --muted: #6d7380;
+  --line: #e2e7f0;
+  --navy: #2c58af;
+  --navy-soft: #ebf1fd;
+  --up: #1f7a4d;
+  --down: #b42318;
+  --warn: #8a5a12;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-navy: var(--navy);
+  --color-navy-soft: var(--navy-soft);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-warn: var(--warn);
+  --font-sans: var(--font-source);
+  --font-display: var(--font-montserrat);
+  --font-mono: var(--font-source);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--font-sans), sans-serif;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.display {
+  font-family: var(--font-display), sans-serif;
+}
