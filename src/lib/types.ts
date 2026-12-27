@@ -28,13 +28,6 @@ export type Theme = {
   stocks: string[];
 };
 
-export type SetupStatus =
-  | "retest_held"
-  | "waiting_retest"
-  | "failed_break"
-  | "under_resistance"
-  | "no_level";
-
 export type RelativeStrength = "both" | "qqq" | "spy" | "neither";
 
 export type QuoteScan = {
@@ -65,11 +58,6 @@ export type QuoteScan = {
   weeklyLows: SwingLow[];
   resistance: number | null;
   resistanceDate: string | null;
-  sessionHigh20: number | null;
-  status: SetupStatus;
-  breakDate: string | null;
-  retestDate: string | null;
-  retestLow: number | null;
   bars: Bar[];
 };
 
@@ -90,7 +78,6 @@ export type StockScan = QuoteScan & {
     weeklyHigherLows: boolean;
     ema8: boolean;
     cross: boolean;
-    retest: boolean;
   };
   confirmed: boolean;
   near: boolean;
@@ -111,5 +98,4 @@ export type ScanResult = {
   leaders: string[];
   watchlist: string[];
   near: string[];
-  failed: string[];
 };

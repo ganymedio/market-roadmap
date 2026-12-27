@@ -16,7 +16,7 @@ const display = Montserrat({
 export const metadata: Metadata = {
   title: "Market Roadmap",
   description:
-    "Weekend homework for the 2027–2030 market roadmap: sector relative strength, higher lows, EMA reclaim, and break-and-retest levels.",
+    "Weekend homework for the 2027–2030 market roadmap: sector relative strength, higher lows, EMA reclaim, and marked resistance.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

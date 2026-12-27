@@ -8,14 +8,7 @@ import {
   weekBase,
   weeklyBars,
 } from "./indicators";
-import type {
-  Bar,
-  EtfScan,
-  QuoteScan,
-  ScanResult,
-  SetupStatus,
-  StockScan,
-} from "./types";
+import type { Bar, EtfScan, QuoteScan, ScanResult, StockScan } from "./types";
 import {
   BENCHMARKS,
   etfTickers,
@@ -56,25 +49,12 @@ function reclaimed(bars: Bar[], ema8: number[]): boolean {
   return false;
 }
 
-function breakRetest(bars: Bar[]): {
+function markResistance(bars: Bar[]): {
   resistance: number | null;
   resistanceDate: string | null;
-  sessionHigh20: number | null;
-  status: SetupStatus;
-  breakDate: string | null;
-  retestDate: string | null;
-  retestLow: number | null;
 } {
   if (bars.length < 24) {
-    return {
-      resistance: null,
-      resistanceDate: null,
-      sessionHigh20: null,
-      status: "no_level",
-      breakDate: null,
-      retestDate: null,
-      retestLow: null,
-    };
+    return { resistance: null, resistanceDate: null };
   }
 
   const window = bars.slice(-20, -3);
@@ -82,64 +62,7 @@ function breakRetest(bars: Bar[]): {
   for (const bar of window) {
     if (bar.h >= resistanceBar.h) resistanceBar = bar;
   }
-  const resistance = resistanceBar.h;
-  const resistanceIndex = bars.findIndex(
-    (bar) => bar.date === resistanceBar.date && bar.h === resistanceBar.h,
-  );
-  const sessionHigh20 = Math.max(...bars.slice(-20).map((bar) => bar.h));
-  const last = bars[bars.length - 1];
-
-  let breakIndex: number | null = null;
-  for (let i = resistanceIndex + 1; i < bars.length; i += 1) {
-    if (bars[i].c > resistance) {
-      breakIndex = i;
-      break;
-    }
-  }
-
-  if (breakIndex == null) {
-    return {
-      resistance,
-      resistanceDate: resistanceBar.date,
-      sessionHigh20,
-      status: "under_resistance",
-      breakDate: null,
-      retestDate: null,
-      retestLow: null,
-    };
-  }
-
-  const lost = bars.slice(breakIndex + 1).some((bar) => bar.c <= resistance) || last.c <= resistance;
-  if (lost) {
-    return {
-      resistance,
-      resistanceDate: resistanceBar.date,
-      sessionHigh20,
-      status: "failed_break",
-      breakDate: bars[breakIndex].date,
-      retestDate: null,
-      retestLow: null,
-    };
-  }
-
-  let retestDate: string | null = null;
-  let retestLow: number | null = null;
-  for (let i = breakIndex + 1; i < bars.length; i += 1) {
-    if (bars[i].l <= resistance * 1.012 && bars[i].c > resistance) {
-      retestDate = bars[i].date;
-      retestLow = bars[i].l;
-    }
-  }
-
-  return {
-    resistance,
-    resistanceDate: resistanceBar.date,
-    sessionHigh20,
-    status: retestDate ? "retest_held" : "waiting_retest",
-    breakDate: bars[breakIndex].date,
-    retestDate,
-    retestLow,
-  };
+  return { resistance: resistanceBar.h, resistanceDate: resistanceBar.date };
 }
 
 function scanQuote(
@@ -158,7 +81,7 @@ function scanQuote(
   const dailySetup = formingHigherLows(bars, 2, 60, 15);
   const weeklySetup = formingHigherLows(weeklyBars(bars), 1, 16, 4, true);
   const { crossDate, crossAge } = crossInfo(ema8, ema21, bars);
-  const setup = breakRetest(bars);
+  const setup = markResistance(bars);
   const themes =
     kind === "stock"
       ? themesForStock(series.ticker)
@@ -198,20 +121,10 @@ function scanQuote(
 }
 
 function riskLine(stock: QuoteScan): string {
-  if (stock.status === "retest_held" && stock.resistance != null) {
-    const floor = stock.retestLow ?? stock.resistance;
-    return `Setup fails on a close back below ${stock.resistance.toFixed(2)}. Retest low was ${floor.toFixed(2)}.`;
-  }
-  if (stock.status === "waiting_retest" && stock.resistance != null) {
-    return `Broken, not confirmed. Wait for a pullback that holds ${stock.resistance.toFixed(2)}.`;
-  }
-  if (stock.status === "failed_break" && stock.resistance != null) {
-    return `Break failed. Price closed back through ${stock.resistance.toFixed(2)}.`;
-  }
   if (stock.resistance != null) {
-    return `Still under ${stock.resistance.toFixed(2)}. No break, no trade.`;
+    return `Key resistance ${stock.resistance.toFixed(2)}. Watch for a break and retest during the week.`;
   }
-  return "No resistance level yet.";
+  return "No resistance level marked yet.";
 }
 
 export async function runScan(): Promise<ScanResult & { errors: { ticker: string; error: string }[] }> {
@@ -259,7 +172,6 @@ export async function runScan(): Promise<ScanResult & { errors: { ticker: string
         weeklyHigherLows: quote.weeklyHigherLows,
         ema8: quote.aboveEma8,
         cross: quote.ema8AboveEma21,
-        retest: quote.status === "retest_held",
       };
       const confirmed = Object.values(checklist).every(Boolean);
       const priceChecks = [
@@ -267,21 +179,9 @@ export async function runScan(): Promise<ScanResult & { errors: { ticker: string
         checklist.weeklyHigherLows,
         checklist.ema8,
         checklist.cross,
-        checklist.retest,
       ];
       const passed = priceChecks.filter(Boolean).length;
-      const closeToResistance =
-        quote.resistance != null && quote.close >= quote.resistance * 0.97;
-      const near =
-        !confirmed &&
-        leadingSector &&
-        quote.aboveEma8 &&
-        quote.ema8AboveEma21 &&
-        quote.dailyHigherLows &&
-        (quote.status === "retest_held" ||
-          quote.status === "waiting_retest" ||
-          (quote.weeklyHigherLows && closeToResistance)) &&
-        passed >= 3;
+      const near = !confirmed && leadingSector && passed >= 3;
       return {
         ...quote,
         leadingSector,
@@ -314,7 +214,6 @@ export async function runScan(): Promise<ScanResult & { errors: { ticker: string
     leaders: etfs.filter((etf) => etf.weekRs === "both").map((etf) => etf.ticker),
     watchlist: stocks.filter((stock) => stock.confirmed).map((stock) => stock.ticker),
     near: stocks.filter((stock) => stock.near).map((stock) => stock.ticker),
-    failed: stocks.filter((stock) => stock.status === "failed_break").map((stock) => stock.ticker),
     errors,
   };
 }

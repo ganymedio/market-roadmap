@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { compactVolume, pct, px, rsLabel, statusLabel } from "@/lib/format";
+import { compactVolume, pct, px, rsLabel } from "@/lib/format";
 import type { EtfScan, ScanResult, StockScan } from "@/lib/types";
 import { GROUP_LABEL, THEMES } from "@/lib/universe";
 
@@ -10,7 +10,7 @@ type ScanPayload = ScanResult & {
   error?: string;
 };
 
-type Filter = "all" | "watch" | "near" | "leaders" | "failed";
+type Filter = "all" | "watch" | "near" | "leaders";
 
 const HOMEWORK = [
   "Compare each ETF against SPY and QQQ.",
@@ -27,7 +27,6 @@ const CHECKS: { key: keyof StockScan["checklist"]; label: string }[] = [
   { key: "weeklyHigherLows", label: "Weekly higher lows" },
   { key: "ema8", label: "Above 8 EMA" },
   { key: "cross", label: "8 above 21" },
-  { key: "retest", label: "Retest held" },
 ];
 
 function tone(value: number | null | undefined) {
@@ -120,7 +119,6 @@ export function Dashboard() {
       if (filter === "watch" && !stock.confirmed) return false;
       if (filter === "near" && !stock.near) return false;
       if (filter === "leaders" && !stock.leadingSector) return false;
-      if (filter === "failed" && stock.status !== "failed_break") return false;
       if (themeId !== "all") {
         const theme = THEMES.find((item) => item.id === themeId);
         if (!theme?.stocks.includes(stock.ticker)) return false;
@@ -224,12 +222,13 @@ export function Dashboard() {
             </div>
             <div className="border border-t-0 border-line bg-white p-4">
               <p className="text-sm text-muted">
-                A stock is on this list only when its sector ETF beat both SPY and QQQ this week, and
-                the five price checks pass: daily higher lows, weekly higher lows, close above the 8
-                EMA, 8 EMA above the 21 EMA, and a held retest of resistance.
+                A stock is on this list when its sector ETF beat both SPY and QQQ this week, and the
+                price checks pass: daily higher lows, weekly higher lows, close above the 8 EMA, and
+                8 EMA above the 21 EMA. Key resistance is marked on each card. Watch for a break and
+                retest during the week.
               </p>
               {watchlist.length === 0 ? (
-                <p className="mt-3 text-sm text-muted">No stock passed the sector check and all five price checks.</p>
+                <p className="mt-3 text-sm text-muted">No stock passed the sector check and the price checks.</p>
               ) : (
                 <div className="mt-4 flex flex-col gap-3">
                   {watchlist.map((stock) => (
@@ -331,7 +330,6 @@ export function Dashboard() {
                     ["watch", "Watchlist"],
                     ["near", "Near"],
                     ["leaders", "Leading sector"],
-                    ["failed", "Failed break"],
                   ] as const
                 ).map(([id, label]) => (
                   <button
@@ -382,7 +380,7 @@ export function Dashboard() {
                     <th className="px-3 py-2 font-medium">Weekly lows</th>
                     <th className="px-3 py-2 font-medium">8 EMA</th>
                     <th className="px-3 py-2 font-medium">8 / 21</th>
-                    <th className="px-3 py-2 font-medium">Retest</th>
+                    <th className="px-3 py-2 font-medium">Resistance</th>
                     <th className="px-3 py-2 font-medium">List</th>
                   </tr>
                 </thead>
@@ -405,9 +403,9 @@ export function Dashboard() {
                       <td className="px-3 py-2">{stock.checklist.weeklyHigherLows ? "Pass" : "—"}</td>
                       <td className="px-3 py-2">{stock.checklist.ema8 ? "Pass" : "—"}</td>
                       <td className="px-3 py-2">{stock.checklist.cross ? "Pass" : "—"}</td>
-                      <td className="px-3 py-2">{stock.checklist.retest ? "Pass" : "—"}</td>
+                      <td className="num px-3 py-2">{px(stock.resistance)}</td>
                       <td className="px-3 py-2">
-                        {stock.confirmed ? "Watchlist" : stock.near ? "Near" : statusLabel(stock.status)}
+                        {stock.confirmed ? "Watchlist" : stock.near ? "Near" : "—"}
                       </td>
                     </tr>
                   ))}
@@ -442,7 +440,6 @@ function WatchCard({
   stock: StockScan;
   onSelect: (ticker: string) => void;
 }) {
-  const missing = missingChecks(stock);
   return (
     <button
       type="button"
@@ -456,14 +453,6 @@ function WatchCard({
       <p className="mt-1 text-xs text-muted">
         {stock.etfs.join(" / ")} · {stock.themes.join(", ")}
       </p>
-      <p className="mt-2 text-sm font-semibold text-navy">
-        {stock.confirmed
-          ? "On the watchlist because the sector is leading and all five price checks passed."
-          : `Not on the watchlist. Missing: ${missing.join(", ")}.`}
-      </p>
-      <div className="mt-2">
-        <CheckPills stock={stock} />
-      </div>
       <p className="mt-2 text-sm">
         Close {px(stock.close)}
         {stock.resistance != null ? ` · resistance ${px(stock.resistance)}` : ""}
@@ -506,12 +495,12 @@ function Detail({
 
         {stock ? (
           <div className="mt-4 border border-line bg-paper p-3">
-            <p className="text-sm font-semibold text-navy">
-              {stock.confirmed
-                ? "On the watchlist because the sector is leading and all five price checks passed."
-                : `Not on the watchlist. Missing: ${missingChecks(stock).join(", ") || "none"}.`}
-            </p>
-            <div className="mt-2">
+            {stock.confirmed ? null : (
+              <p className="text-sm font-semibold text-navy">
+                Not on the watchlist. Missing: {missingChecks(stock).join(", ") || "none"}.
+              </p>
+            )}
+            <div className={stock.confirmed ? "" : "mt-2"}>
               <CheckPills stock={stock} />
             </div>
           </div>
@@ -534,14 +523,10 @@ function Detail({
 
         <div className="mt-4 border border-line bg-paper p-3 text-sm">
           <p>
-            Setup: <strong>{statusLabel(item.status)}</strong>
-          </p>
-          <p className="mt-1">
-            Resistance {px(item.resistance)}
+            Key resistance {px(item.resistance)}
             {item.resistanceDate ? ` from ${item.resistanceDate}` : ""}
-            {item.breakDate ? ` · broke ${item.breakDate}` : ""}
-            {item.retestDate ? ` · retested ${item.retestDate}` : ""}
           </p>
+          <p className="mt-1 text-muted">Watch for a break and retest during the week.</p>
           <p className="mt-1 text-muted">
             Daily lows: {item.dailyLows.map((low) => `${low.date.slice(5)} ${px(low.low)}`).join(" → ")}
           </p>

@@ -19,21 +19,6 @@ export function compactVolume(value: number | null | undefined): string {
   return String(Math.round(value));
 }
 
-export function statusLabel(status: string): string {
-  switch (status) {
-    case "retest_held":
-      return "Retest held";
-    case "waiting_retest":
-      return "Waiting for retest";
-    case "failed_break":
-      return "Failed break";
-    case "under_resistance":
-      return "Under resistance";
-    default:
-      return "No level";
-  }
-}
-
 export function rsLabel(value: string): string {
   switch (value) {
     case "both":

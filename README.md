@@ -11,9 +11,9 @@ This is a watchlist, not a buy list. The app marks the setup and the level that 
 3. Stocks forming daily higher lows over 60 sessions and weekly higher lows over 16 weeks.
 4. A close back above the daily 8-day average.
 5. The 8-day average above the 21-day average.
-6. Key resistance, a close above it, and a later retest that holds.
+6. Mark key resistance. The break and retest is watched during the week.
 
-A name reaches the confirmed watchlist only when its sector ETF beat both SPY and QQQ that week, and the higher lows, the averages, and the held retest are all in place.
+A name reaches the watchlist only when its sector ETF beat both SPY and QQQ that week, and the higher lows and the averages are in place.
 
 ## Run it
 
